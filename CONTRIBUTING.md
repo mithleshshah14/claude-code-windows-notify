@@ -7,7 +7,7 @@ Contributions are welcome! If you have ideas for improvements — new hook types
 1. Fork the repo
 2. Create a branch (`git checkout -b feature/your-idea`)
 3. Make your changes
-4. Test it locally by copying `scripts/notify.ps1` to `~/.claude/notify.ps1` and triggering a Claude Code session
+4. Run `tests/notify.test.ps1`, then try it in a real session with `claude --plugin-dir .`
 5. Open a pull request with a short description of what you changed and why
 
 ## Ideas for contributions
@@ -16,7 +16,7 @@ Contributions are welcome! If you have ideas for improvements — new hook types
 - Custom sound options
 - Multi-monitor awareness (show on the monitor where the active window is)
 - Configurable duration, colors, or position
-- A one-command setup script (`setup.ps1`)
+- Knowing when an editor's own terminal is in front
 
 ## Requirements
 

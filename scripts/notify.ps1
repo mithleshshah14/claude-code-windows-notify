@@ -1,84 +1,77 @@
 param(
     [string]$Title = "Claude Code",
-    [string]$Message = "Task completed!"
+    [string]$Message = "Task completed!",
+    [switch]$Always   # show it even when a terminal is in front
 )
 
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-
-# Skip if a terminal is in the foreground
-Add-Type -TypeDefinition @"
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
-public class Win32 {
+using System.Windows.Forms;
+
+public static class Front {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr hWnd, out int pid);
+    [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr window, out int processId);
 }
-"@ -ErrorAction SilentlyContinue
 
-try {
-    $hwnd = [Win32]::GetForegroundWindow()
-    $pid = 0
-    [Win32]::GetWindowThreadProcessId($hwnd, [ref]$pid) | Out-Null
-    $proc = Get-Process -Id $pid -ErrorAction SilentlyContinue
-    $terminals = @("powershell", "pwsh", "WindowsTerminal", "cmd", "conhost", "mintty", "bash")
-    if ($terminals -contains $proc.ProcessName) { exit 0 }
-} catch {}
+// A popup that never takes the keyboard, so typing carries on in the window you are in.
+public class QuietForm : Form {
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override CreateParams CreateParams {
+        get {
+            CreateParams p = base.CreateParams;
+            p.ExStyle |= 0x08000000 | 0x00000080 | 0x00000008; // no-activate, not in Alt+Tab, always on top
+            return p;
+        }
+    }
+}
+"@
 
-# Play notification sound
+# You are already looking at a terminal: no popup.
+if (-not $Always) {
+    $frontId = 0
+    [void][Front]::GetWindowThreadProcessId([Front]::GetForegroundWindow(), [ref]$frontId)
+    $front = (Get-Process -Id $frontId -ErrorAction SilentlyContinue).ProcessName
+    if ("powershell", "pwsh", "WindowsTerminal", "OpenConsole", "cmd", "conhost", "mintty", "bash" -contains $front) { exit 0 }
+}
+
 [System.Media.SystemSounds]::Asterisk.Play()
 
-# Custom TopMost popup — renders above fullscreen apps, bypasses Focus Assist
-$form = New-Object System.Windows.Forms.Form
-$form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
-$form.TopMost = $true
+$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$form = New-Object QuietForm
+$form.FormBorderStyle = "None"
 $form.ShowInTaskbar = $false
-$form.Width = 320
-$form.Height = 72
+$form.StartPosition = "Manual"
+$form.Size = New-Object System.Drawing.Size(320, 72)
+$form.Location = New-Object System.Drawing.Point(($area.Right - 336), ($area.Bottom - 88))
 $form.BackColor = [System.Drawing.Color]::FromArgb(24, 24, 28)
 $form.Opacity = 0.96
 
-# Position: bottom-right corner, above taskbar
-$screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-$form.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
-$form.Location = [System.Drawing.Point]::new($screen.Width - $form.Width - 16, $screen.Height - $form.Height - 16)
-
-# Sky-blue left accent bar
 $accent = New-Object System.Windows.Forms.Panel
-$accent.Size = [System.Drawing.Size]::new(4, 72)
-$accent.Location = [System.Drawing.Point]::new(0, 0)
+$accent.Size = New-Object System.Drawing.Size(4, 72)
 $accent.BackColor = [System.Drawing.Color]::FromArgb(14, 165, 233)
 $form.Controls.Add($accent)
 
-# Title
-$lblTitle = New-Object System.Windows.Forms.Label
-$lblTitle.Text = $Title
-$lblTitle.ForeColor = [System.Drawing.Color]::White
-$lblTitle.Font = [System.Drawing.Font]::new("Segoe UI", 10, [System.Drawing.FontStyle]::Bold)
-$lblTitle.Location = [System.Drawing.Point]::new(14, 10)
-$lblTitle.Size = [System.Drawing.Size]::new(300, 20)
-$lblTitle.BackColor = [System.Drawing.Color]::Transparent
-$form.Controls.Add($lblTitle)
-
-# Message
-$lblMsg = New-Object System.Windows.Forms.Label
-$lblMsg.Text = $Message
-$lblMsg.ForeColor = [System.Drawing.Color]::FromArgb(160, 160, 170)
-$lblMsg.Font = [System.Drawing.Font]::new("Segoe UI", 9)
-$lblMsg.Location = [System.Drawing.Point]::new(14, 34)
-$lblMsg.Size = [System.Drawing.Size]::new(300, 28)
-$lblMsg.BackColor = [System.Drawing.Color]::Transparent
-$form.Controls.Add($lblMsg)
-
-# Close on click
+function Add-Line($text, $top, $height, $color, $font) {
+    $label = New-Object System.Windows.Forms.Label
+    $label.Text = $text
+    $label.UseMnemonic = $false   # show & as &
+    $label.AutoEllipsis = $true
+    $label.Location = New-Object System.Drawing.Point(14, $top)
+    $label.Size = New-Object System.Drawing.Size(296, $height)
+    $label.ForeColor = $color
+    $label.Font = $font
+    $label.Add_Click({ $form.Close() })
+    $form.Controls.Add($label)
+}
+Add-Line $Title 10 20 ([System.Drawing.Color]::White) (New-Object System.Drawing.Font("Segoe UI", 10, [System.Drawing.FontStyle]::Bold))
+Add-Line $Message 34 28 ([System.Drawing.Color]::FromArgb(160, 160, 170)) (New-Object System.Drawing.Font("Segoe UI", 9))
 $form.Add_Click({ $form.Close() })
-$lblTitle.Add_Click({ $form.Close() })
-$lblMsg.Add_Click({ $form.Close() })
 
-# Auto-close after 5 seconds
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 5000
-$timer.Add_Tick({ $timer.Stop(); $form.Close() })
+$timer.Add_Tick({ $form.Close() })
 $timer.Start()
 
-$form.ShowDialog() | Out-Null
+[System.Windows.Forms.Application]::Run($form)

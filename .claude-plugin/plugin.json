@@ -1,0 +1,8 @@
+{
+  "name": "windows-notify",
+  "version": "1.0.0",
+  "description": "Windows popup when Claude Code finishes or needs your approval. Never takes the keyboard, and stays quiet while you are in the terminal.",
+  "author": {
+    "name": "Mithlesh Shah"
+  }
+}

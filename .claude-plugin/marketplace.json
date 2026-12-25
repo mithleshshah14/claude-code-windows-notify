@@ -1,0 +1,14 @@
+{
+  "name": "claude-code-windows-notify",
+  "owner": {
+    "name": "Mithlesh Shah"
+  },
+  "description": "Desktop popups for Claude Code on Windows.",
+  "plugins": [
+    {
+      "name": "windows-notify",
+      "source": "./",
+      "description": "Windows popup when Claude Code finishes or needs your approval. Never takes the keyboard, and stays quiet while you are in the terminal."
+    }
+  ]
+}

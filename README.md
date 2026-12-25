@@ -1,71 +1,47 @@
-# Claude Code — Windows Notify
+# Claude Code: Windows Notify
 
-Desktop notifications for Claude Code on Windows. Get notified when Claude finishes a task or needs your permission — even when you're in another app or fullscreen.
+A small popup on Windows when Claude Code finishes, or when it needs your approval. It shows above fullscreen apps, so you can watch something else while Claude works.
 
-**What you get:**
-- Popup when Claude finishes responding (`Stop` hook)
-- Popup when Claude needs your approval (`PermissionRequest` hook)
-- Renders above fullscreen apps — bypasses Windows Focus Assist using a TopMost WinForms window
-- Auto-dismisses after 5 seconds, or click to close
-- Plays a subtle sound
+- **It never takes the keyboard.** If you are typing when it appears, your cursor stays where it was.
+- **It stays quiet while you are in a terminal.** You can already see Claude there.
+- It plays a soft sound, and closes after 5 seconds or when you click it.
 
 ## Install
 
-**1. Copy the script to your Claude config folder:**
+It is a plugin (an add-on for Claude Code). Type these inside Claude Code, one at a time:
+
+```
+/plugin marketplace add mithleshshah14/claude-code-windows-notify
+/plugin install windows-notify@claude-code-windows-notify
+```
+
+Then restart Claude Code. To remove it: `/plugin uninstall windows-notify@claude-code-windows-notify`.
+
+**Set it up by hand before?** Take the two `notify.ps1` entries out of your Claude Code settings first, or you get two popups.
+
+## Ask for a popup
+
+The plugin also has a skill, so you can ask for a popup yourself:
+
+- "Run the tests and ping me when they finish"
+- `/windows-notify:notify Lunch is ready`
+
+A popup you asked for shows even when the terminal is in front.
+
+## Good to know
+
+- Needs Windows 10 or 11. It uses PowerShell 5.1, which is already part of Windows.
+- "In a terminal" means Windows Terminal, PowerShell, Command Prompt or Git Bash is the window in front. The terminal inside an editor such as VS Code is not recognised, so you still get the popup there.
+- It shows on your main screen.
+- One-off runs (`claude -p`) can end before the popup shows.
+
+## Test
 
 ```powershell
-New-Item -ItemType Directory -Force "$env:USERPROFILE\.claude"
-Copy-Item scripts\notify.ps1 "$env:USERPROFILE\.claude\notify.ps1" -Force
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\notify.test.ps1
 ```
 
-**2. Add hooks to `~/.claude/settings.json`:**
-
-Open `%USERPROFILE%\.claude\settings.json` (create it if it doesn't exist) and add:
-
-```json
-{
-  "hooks": {
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "powershell.exe -WindowStyle Hidden -NonInteractive -File \"$USERPROFILE/.claude/notify.ps1\"",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "powershell.exe -WindowStyle Hidden -NonInteractive -File \"$USERPROFILE/.claude/notify.ps1\" -Title \"Permission Required\" -Message \"Claude is waiting for your approval\"",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-If you already have a `settings.json`, merge the `hooks` block — don't replace the whole file.
-
-**3. Restart Claude Code.** That's it.
-
-## Requirements
-
-- Windows 10 / 11
-- PowerShell 5.1+ (built into Windows)
-- Claude Code CLI
-
-## How it works
-
-Uses a WinForms `TopMost` window with `ShowDialog()` instead of Windows toast notifications — this bypasses Focus Assist and renders above fullscreen apps like browsers, video players, and games.
-
-The `$USERPROFILE` variable is expanded by the bash shell that Claude Code uses to run hooks, so it works for any Windows user without hardcoding paths.
+It shows a few popups for about 5 seconds and checks that none of them took the keyboard.
 
 ## License
 
